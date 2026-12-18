@@ -1,0 +1,9 @@
+- name: Reiniciar munge
+  ansible.builtin.service:
+    name: munge
+    state: restarted
+
+- name: Reiniciar demonio slurm
+  ansible.builtin.service:
+    name: "{{ 'slurmctld' if inventory_hostname == hpc_controller_host else 'slurmd' }}"
+    state: restarted

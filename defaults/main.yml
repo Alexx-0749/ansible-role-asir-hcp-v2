@@ -1,0 +1,3 @@
+hpc_controller_host: compute-0-0
+hpc_nodes_range: "compute-0-[0-3]"
+hpc_cluster_name: cluster_asir_v2

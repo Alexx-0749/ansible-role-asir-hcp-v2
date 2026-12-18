@@ -1,0 +1,74 @@
+- name: Instalar Munge y Slurm
+  ansible.builtin.apt:
+    name:
+      - munge
+      - slurm-wlm
+      - slurmctld
+      - slurmd
+      - slurm-client
+    state: present
+    update_cache: yes
+
+- name: Repartir clave munge.key idéntica
+  ansible.builtin.copy:
+    src: munge.key
+    dest: /etc/munge/munge.key
+    owner: munge
+    group: munge
+    mode: '0400'
+  notify: Reiniciar munge
+
+- name: Preparar directorios de Slurm
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: slurm
+    group: slurm
+    mode: '0755'
+  loop:
+    - /var/spool/slurmctld
+    - /var/spool/slurmd
+    - /var/log/slurm
+
+- name: Generar slurm.conf
+  ansible.builtin.copy:
+    dest: /etc/slurm/slurm.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      ClusterName={{ hpc_cluster_name }}
+      SlurmctldHost={{ hpc_controller_host }}
+      SlurmUser=slurm
+      AuthType=auth/munge
+      CredType=cred/munge
+      StateSaveLocation=/var/spool/slurmctld
+      SlurmdSpoolDir=/var/spool/slurmd
+      SlurmctldPidFile=/run/slurmctld.pid
+      SlurmdPidFile=/run/slurmd.pid
+      SlurmctldLogFile=/var/log/slurm/slurmctld.log
+      SlurmdLogFile=/var/log/slurm/slurmd.log
+      SelectType=select/cons_tres
+      SelectTypeParameters=CR_CPU
+      NodeName={{ hpc_nodes_range }} CPUs=1 State=UNKNOWN
+      PartitionName=normal Nodes={{ hpc_nodes_range }} Default=YES MaxTime=INFINITE State=UP
+  notify: Reiniciar demonio slurm
+
+- name: Activar munge
+  ansible.builtin.service:
+    name: munge
+    state: started
+    enabled: yes
+
+- name: Activar slurmctld en controlador
+  ansible.builtin.service:
+    name: slurmctld
+    state: started
+    enabled: yes
+  when: inventory_hostname == hpc_controller_host
+
+- name: Activar slurmd en todos los nodos
+  ansible.builtin.service:
+    name: slurmd
+    state: started
+    enabled: yes
